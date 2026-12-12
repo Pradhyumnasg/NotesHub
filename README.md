@@ -1,6 +1,6 @@
 # Notes Hub
 
-A shared academic library organised by year and semester. Anyone with access can upload, download, rename folders, or delete content. A fresh installation starts empty.
+A shared academic library organised by year and semester. Visitors can browse and download notes. Only the owner can upload files or change the library. Set OWNER_KEY_SHA256 to the hexadecimal SHA-256 digest of a private owner key, then enter the original key under Owner sign in. Refreshing or signing out ends the browser session. Without a configured digest the library is read-only. A fresh installation starts empty.
 
 ## Run locally
 

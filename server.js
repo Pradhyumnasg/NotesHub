@@ -2,7 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const fs = require("node:fs");
 const path = require("node:path");
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHash, timingSafeEqual } = require("node:crypto");
 const { openDatabase } = require("./db");
 const cloud = Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN);
 const storage = cloud ? require("./cloud-storage") : null;
@@ -12,6 +12,17 @@ const uploads = local?.uploads;
 const rules = require("./public/file-rules.json");
 const app = express();
 app.disable("x-powered-by");
+const ownerDigest = Buffer.from(process.env.OWNER_KEY_SHA256 || "", "hex");
+app.use("/api", (req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method) && req.path !== "/owner") return next();
+  const key = req.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+  const digest = createHash("sha256").update(key || "").digest();
+  res.set("Cache-Control", "no-store");
+  if (!key || ownerDigest.length !== digest.length || !timingSafeEqual(ownerDigest, digest))
+    return res.status(403).json({ error: "Owner access required." });
+  next();
+});
+app.get("/api/owner", (_req, res) => res.json({ owner: true }));
 app.use(express.json({ limit: "16kb" }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const clean = (value) => (typeof value === "string" ? value.trim() : "");

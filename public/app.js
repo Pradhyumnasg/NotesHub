@@ -29,7 +29,9 @@ function link(label, href, cls) {
   a.href = href;
   return a;
 }
-async function api(url, options) {
+let ownerKey = "";
+async function api(url, options = {}) {
+  if (ownerKey) options = { ...options, headers: { ...options.headers, Authorization: "Bearer " + ownerKey } };
   const res = await fetch("/api/" + url, options);
   if (res.status === 204) return;
   const body = await res.json();
@@ -183,7 +185,8 @@ function folderCard(folder, year) {
   more.setAttribute("aria-label", "Options for " + folder.name);
   more.setAttribute("aria-haspopup", "menu");
   more.setAttribute("aria-expanded", "false");
-  card.append(a, more);
+  card.append(a);
+  if (ownerKey) card.append(more);
   return card;
 }
 function noteRow(note, showPath) {
@@ -230,7 +233,8 @@ function noteRow(note, showPath) {
     edit("Delete", note, "notes"),
   );
   del.setAttribute("aria-label", "Delete " + note.title);
-  actions.append(download, del);
+  actions.append(download);
+  if (ownerKey) actions.append(del);
   row.append(tile(symbol, [bg, ink]), info, actions);
   return row;
 }
@@ -243,8 +247,9 @@ function empty(heading, subtitle, label, action, symbol = "plus") {
     art,
     create("h3", "", heading),
     create("p", "", subtitle),
-    button(label, "secondary", symbol, action),
+
   );
+  if (action !== newItem || ownerKey) panel.append(button(label, "secondary", symbol, action));
   return panel;
 }
 function newItem() {
@@ -274,6 +279,7 @@ async function render() {
   const q = search.value.trim();
   const showNotes = Boolean(q || semId);
   const primary = $("#primary");
+  primary.hidden = !ownerKey;
   primary.disabled = true;
   $("#hero").hidden = route !== "/" || Boolean(q);
   $("#sort-wrap").hidden = !showNotes;
@@ -347,7 +353,7 @@ async function render() {
             )
           : empty(
               "No " + noun + " yet",
-              desc,
+              ownerKey ? desc : "Published notes will appear here.",
               action,
               newItem,
               sem ? "upload" : "plus",
@@ -560,6 +566,7 @@ async function uploadDialog() {
         await new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           xhr.open(direct ? "PUT" : "POST", target?.url || "/api/" + endpoint + "/notes");
+          if (!direct) xhr.setRequestHeader("Authorization", "Bearer " + ownerKey);
           xhr.responseType = "json";
           xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) progress.value = (100 * e.loaded) / e.total;
@@ -618,3 +625,20 @@ window.onhashchange = () => {
   render();
 };
 render();
+
+$("#owner").onclick = () => {
+  if (ownerKey) {
+    ownerKey = "";
+    $("#owner").textContent = "Owner sign in";
+    render();
+    return;
+  }
+  const field = input("Owner key", "key", "", true);
+  field.querySelector("input").type = "password";
+  modal("Owner sign in", "Sign in", [field], async data => {
+    const key = data.get("key").trim();
+    await api("owner", { headers: { Authorization: "Bearer " + key } });
+    ownerKey = key;
+    $("#owner").textContent = "Sign out";
+  });
+};
