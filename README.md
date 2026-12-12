@@ -17,6 +17,10 @@ The default data directory is the project root. Set `DATA_DIR` to an absolute pa
 
 Deleting a year removes its semesters and notes. Deleting a semester removes its notes. Both operations remove the associated uploaded files. To back up, stop the process and copy the whole data directory, including any SQLite sidecar files.
 
+## Deploy on Vercel
+
+Connect a private Vercel Blob store to the production project and deploy with the Express preset. The project uses the supplied `BLOB_READ_WRITE_TOKEN`. Each API request opens a temporary SQLite copy of the library index. Writes commit a new snapshot to Blob with a version check. A conflicting edit returns HTTP 409 and can be retried. Files transfer directly between the browser and private storage using short-lived signed URLs.
+
 ## Deploy on Render
 
 1. Push the project to a Git repository and create a Render Node web service from that repository.

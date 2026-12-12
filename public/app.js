@@ -551,15 +551,21 @@ async function uploadDialog() {
       progress.hidden = false;
       progress.value = 0;
       try {
+        const { direct } = await api("storage");
+        const endpoint = "semesters/" + semesterId;
+        const post = (route, body) => api(endpoint + route, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const target = direct ? await post("/upload", { filename: file.name }) : null;
         await new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
-          xhr.open("POST", "/api/semesters/" + semesterId + "/notes");
+          xhr.open(direct ? "PUT" : "POST", target?.url || "/api/" + endpoint + "/notes");
           xhr.responseType = "json";
           xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) progress.value = (100 * e.loaded) / e.total;
           };
           xhr.onload = () =>
-            xhr.status === 201
+            xhr.status >= 200 && xhr.status < 300
               ? resolve()
               : reject(
                   Error(xhr.response?.error || "Upload failed. Try again."),
@@ -568,7 +574,10 @@ async function uploadDialog() {
             reject(
               Error("Connection lost. Check your connection and try again."),
             );
-          xhr.send(data);
+          xhr.send(direct ? file : data);
+        });
+        if (direct) await post("/finish", {
+          title: data.get("title"), subject: data.get("subject"), filename: file.name, pathname: target.pathname,
         });
       } finally {
         progress.hidden = true;

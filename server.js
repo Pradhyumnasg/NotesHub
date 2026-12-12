@@ -3,22 +3,27 @@ const multer = require("multer");
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const { db, uploads } = require("./db");
+const { openDatabase } = require("./db");
+const cloud = Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN);
+const storage = cloud ? require("./cloud-storage") : null;
+const local = cloud ? null : openDatabase(path.resolve(process.env.DATA_DIR || __dirname));
+const database = () => local?.db || storage.current().db;
+const uploads = local?.uploads;
 const rules = require("./public/file-rules.json");
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
-const get = (sql, ...args) => db.prepare(sql).get(...args);
-const all = (sql, ...args) => db.prepare(sql).all(...args);
-const run = (sql, ...args) => db.prepare(sql).run(...args);
+const get = (sql, ...args) => database().prepare(sql).get(...args);
+const all = (sql, ...args) => database().prepare(sql).all(...args);
+const run = (sql, ...args) => database().prepare(sql).run(...args);
 function item(table, id) {
   const row = get("SELECT * FROM " + table + " WHERE id=?", id);
   if (!row) throw fail(404, "This item no longer exists.");
   return row;
 }
-const upload = multer({
+const upload = !cloud && multer({
   storage: multer.diskStorage({
     destination: uploads,
     filename: (_req, _file, cb) => cb(null, randomUUID()),
@@ -37,6 +42,24 @@ const upload = multer({
     cb(null, true);
   },
 });
+if (cloud) app.use("/api", storage.session);
+app.get("/api/storage", (_req, res) => res.json({ direct: cloud }));
+if (cloud) {
+  app.post("/api/semesters/:id/upload", async (req, res) => {
+    item("semesters", req.params.id);
+    res.json(await storage.startUpload(req.params.id, req.body.filename));
+  });
+  app.post("/api/semesters/:id/finish", async (req, res) => {
+    item("semesters", req.params.id);
+    const { pathname, filename, title, subject } = req.body;
+    if (!clean(title)) throw fail(400, "Enter a note title.");
+    const file = await storage.checkUpload(req.params.id, pathname, filename);
+    const id = run("INSERT INTO notes(semester_id,title,subject,filename,stored_name,size,mime) VALUES (?,?,?,?,?,?,?)",
+      req.params.id, clean(title), clean(subject), filename, pathname, file.size, file.contentType).lastInsertRowid;
+    await storage.save();
+    res.status(201).json({ id: Number(id) });
+  });
+}
 const notesJoin =
   " FROM notes n JOIN semesters s ON s.id=n.semester_id JOIN years y ON y.id=s.year_id";
 app.get("/api/years", (_req, res) =>
@@ -101,30 +124,33 @@ function folderName(req) {
   if (!name) throw fail(400, "Enter a folder name.");
   return name;
 }
-app.post("/api/years", (req, res) => {
+app.post("/api/years", async (req, res) => {
   const id = run(
     "INSERT INTO years(name) VALUES (?)",
     folderName(req),
   ).lastInsertRowid;
+  if (cloud) await storage.save();
   res.status(201).json(item("years", id));
 });
-app.post("/api/years/:id/semesters", (req, res) => {
+app.post("/api/years/:id/semesters", async (req, res) => {
   const parent = item("years", req.params.id);
   const id = run(
     "INSERT INTO semesters(year_id,name) VALUES (?,?)",
     parent.id,
     folderName(req),
   ).lastInsertRowid;
+  if (cloud) await storage.save();
   res.status(201).json(item("semesters", id));
 });
 for (const table of ["years", "semesters"]) {
-  app.patch("/api/" + table + "/:id", (req, res) => {
+  app.patch("/api/" + table + "/:id", async (req, res) => {
     const row = item(table, req.params.id);
     run(
       "UPDATE " + table + " SET name=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
       folderName(req),
       row.id,
     );
+    if (cloud) await storage.save();
     res.json(item(table, row.id));
   });
 }
@@ -132,6 +158,7 @@ app.post(
   "/api/semesters/:id/notes",
   (req, res, next) => {
     item("semesters", req.params.id);
+    if (cloud) throw fail(400, "Use direct upload.");
     upload.single("file")(req, res, next);
   },
   (req, res) => {
@@ -160,9 +187,10 @@ app.post(
     }
   },
 );
-app.get("/api/notes/:id/download", (req, res) => {
+app.get("/api/notes/:id/download", async (req, res) => {
   const note = item("notes", req.params.id);
   res.set("X-Content-Type-Options", "nosniff");
+  if (cloud) return res.redirect(await storage.download(note.stored_name));
   res.download(path.join(uploads, note.stored_name), note.filename);
 });
 for (const [table, column] of [
@@ -170,14 +198,17 @@ for (const [table, column] of [
   ["semesters", "s.id"],
   ["notes", "n.id"],
 ]) {
-  app.delete("/api/" + table + "/:id", (req, res) => {
+  app.delete("/api/" + table + "/:id", async (req, res) => {
     const row = item(table, req.params.id);
     const files = all(
       "SELECT n.stored_name" + notesJoin + " WHERE " + column + "=?",
       row.id,
     );
     run("DELETE FROM " + table + " WHERE id=?", row.id);
-    for (const f of files)
+    if (cloud) {
+      await storage.save();
+      await storage.remove(files.map(f => f.stored_name));
+    } else for (const f of files)
       fs.rmSync(path.join(uploads, f.stored_name), { force: true });
     res.sendStatus(204);
   });
@@ -213,7 +244,8 @@ app.use((err, _req, res, next) => {
     });
 });
 const port = process.env.PORT || 3000;
-app.listen(port, (err) => {
+module.exports = app;
+if (require.main === module) app.listen(port, (err) => {
   if (err) {
     console.error("Could not start Notes Hub:", err.message);
     process.exitCode = 1;

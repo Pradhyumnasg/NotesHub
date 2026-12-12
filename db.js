@@ -2,7 +2,7 @@ const { DatabaseSync } = require("node:sqlite");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const root = path.resolve(process.env.DATA_DIR || __dirname);
+function openDatabase(root) {
 const uploads = path.join(root, "uploads");
 fs.mkdirSync(uploads, { recursive: true });
 const db = new DatabaseSync(path.join(root, "notes.sqlite"));
@@ -51,4 +51,6 @@ for (const name of fs.readdirSync(uploads)) {
   if (/^[a-f0-9-]{36}$/.test(name) && !stored.has(name))
     fs.unlinkSync(path.join(uploads, name));
 }
-module.exports = { db, uploads };
+return { db, uploads };
+}
+module.exports = { openDatabase };

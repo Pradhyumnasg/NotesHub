@@ -2,3 +2,4 @@ node_modules/
 uploads/
 notes.sqlite*
 .DS_Store
+.vercel
