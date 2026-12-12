@@ -1,0 +1,4 @@
+{
+  "extensions": ["pdf", "ppt", "pptx", "doc", "docx", "xls", "xlsx", "txt", "zip", "png", "jpg"],
+  "maxBytes": 52428800
+}

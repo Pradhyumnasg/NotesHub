@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f6f7fb" />
+    <title>Notes Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem("theme") || "";
+      } catch {}
+    </script>
+    <script
+      async
+      src="https://unpkg.com/lucide@0.563.0/dist/umd/lucide.min.js"
+      onload="window.dispatchEvent(new Event('icons-ready'))"
+      onerror="this.onerror=null;this.src='/vendor/lucide.js'"
+    ></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="#/"
+          ><span class="logo"><i data-lucide="book-open"></i></span>Notes Hub</a
+        >
+        <label class="search"
+          ><i data-lucide="search"></i
+          ><input
+            id="query"
+            type="search"
+            aria-label="Search notes"
+            placeholder="Search notes…"
+          /><kbd aria-hidden="true">/</kbd></label
+        >
+        <button class="icon theme" id="theme" aria-label="Toggle theme">
+          <i data-lucide="moon"></i>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="toolbar">
+        <nav id="crumbs" aria-label="Breadcrumb"></nav>
+        <button id="primary" class="primary"></button>
+      </div>
+      <section id="hero">
+        <div class="hero-copy">
+          <h1>Your notes,<br /><em>neatly organised.</em></h1>
+          <p>Pick a year, choose a semester, download what you need.</p>
+        </div>
+        <div class="desk" aria-hidden="true">
+          <div class="notebook back"></div>
+          <div class="notebook front">
+            <div class="rings"></div>
+            <div class="book-label">
+              <i data-lucide="book-open"></i><b></b><b></b>
+            </div>
+            <div class="elastic"></div>
+          </div>
+          <div class="pencil"></div>
+        </div>
+      </section>
+      <section class="library">
+        <div class="section-head">
+          <div class="heading">
+            <span class="heading-icon"><i data-lucide="library-big"></i></span>
+            <h2 id="section-title">Year folders</h2>
+            <span id="count"></span>
+          </div>
+          <label id="sort-wrap" hidden
+            ><span class="sr-only">Sort notes</span
+            ><select id="sort">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="az">A–Z</option>
+            </select></label
+          >
+        </div>
+        <div id="items" aria-live="polite"></div>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form id="form">
+        <div class="modal-heading">
+          <h2 id="dialog-title"></h2>
+          <button
+            class="icon"
+            type="button"
+            id="close"
+            aria-label="Close dialog"
+          >
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div class="actions">
+          <button type="button" id="cancel" class="secondary">Cancel</button
+          ><button id="submit" class="primary"></button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toasts" role="status" aria-live="polite"></div>
+  </body>
+</html>

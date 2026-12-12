@@ -1,0 +1,16 @@
+{
+  "name": "notes-hub",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "lucide": "^0.563.0",
+    "multer": "^2.0.2"
+  }
+}
