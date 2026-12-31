@@ -640,5 +640,6 @@ $("#owner").onclick = () => {
     await api("owner", { headers: { Authorization: "Bearer " + key } });
     ownerKey = key;
     $("#owner").textContent = "Sign out";
+    await render();
   });
 };
